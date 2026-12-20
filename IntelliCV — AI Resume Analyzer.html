@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IntelliCV — AI Resume Analyzer</title>
+<meta name="claude:search" content="IntelliCV is a resume analyzer that runs in your browser. Paste a resume and a job description to see detected skills, missing skills, a transparent similarity score, resume quality checks and a bullet-point helper. Looks like a clean dashboard with light and dark themes. Similar to resume checkers and job-match tools.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--tx:#0f172a;--mu:#475569;--bd:#e2e8f0;--ac:#4f46e5;--ok:#16a34a;--bad:#dc2626;--wn:#d97706;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mu:#94a3b8;--bd:#334155;--ac:#818cf8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mu:#94a3b8;--bd:#334155;--ac:#818cf8;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#db2777);color:#fff;border-radius:18px;padding:28px 24px;margin-bottom:16px}
+.hero h1{margin:0 0 4px;font-size:2rem}.hero p{margin:2px 0;opacity:.95}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row>*{flex:1 1 300px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:1.15rem;margin:0 0 8px}h3{font-size:1rem;margin:14px 0 6px}
+textarea{width:100%;min-height:200px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+label{font-weight:600;display:block;margin-bottom:4px}
+button,.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.pill{display:inline-block;padding:2px 10px;margin:2px;border-radius:999px;border:1px solid var(--bd);font-size:.85rem}
+.ok{border-color:var(--ok)}.bad{border-color:var(--bad)}.wn{border-color:var(--wn)}
+.mu{color:var(--mu);font-size:.9rem}
+.note{border-left:4px solid var(--wn);padding:8px 12px;background:var(--card);border-radius:8px;margin:10px 0}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.big{font-size:3rem;font-weight:800;color:var(--ac);line-height:1}
+.err{color:var(--bad);font-weight:600}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+  <h1>📄 IntelliCV</h1>
+  <p><b>Understand Your Skills. Discover Your Opportunities.</b></p>
+  <p>Paste a resume and a job description. Everything runs in your browser; nothing is uploaded.</p>
+</div>
+<div class="note"><b>Please note:</b> the score below comes from IntelliCV’s own transparent formula. It is <b>not</b> an employer ATS score and <b>not</b> a probability of being selected. Suggestions are rule-based; no live AI service is connected.</div>
+
+<div class="row">
+  <div class="card"><label for="resume">Your resume (paste text)</label>
+    <textarea id="resume" placeholder="Paste your resume text here…"></textarea>
+    <div class="tools"><input type="file" id="rfile" accept=".txt" aria-label="Load a .txt resume"><span class="mu">TXT only here. For PDF/DOCX, copy the text and paste it.</span></div></div>
+  <div class="card"><label for="job">Job description (optional)</label>
+    <textarea id="job" placeholder="Paste the job posting. Headings like ‘Requirements’ and ‘Nice to have’ help."></textarea>
+    <div class="tools"><input type="file" id="jfile" accept=".txt" aria-label="Load a .txt job description"></div></div>
+</div>
+<div class="tools" style="margin-bottom:14px">
+  <button id="go">Analyze</button><button class="alt" id="demo">Try sample text</button>
+  <button class="alt" id="theme">Light/dark</button><span id="msg" class="err" role="alert"></span>
+</div>
+
+<section id="out" hidden>
+  <div class="row">
+    <div class="card" id="scoreCard"><h2>Job similarity</h2><div class="big" id="score"></div><p class="mu" id="scoreNote"></p><div id="parts"></div></div>
+    <div class="card"><h2>Resume completeness</h2><div class="big" id="comp"></div><div id="compBars"></div></div>
+  </div>
+  <div class="card"><h2>Skills found</h2><p class="mu">Solid = written in your resume. Dashed = inferred from related skills (e.g. Django implies Python).</p><div id="skills"></div>
+    <div id="gap"></div></div>
+  <div class="card"><h2>Improvement suggestions</h2><ul id="finds"></ul></div>
+  <div class="card"><h2>Bullet-point helper</h2>
+    <label for="bul">Paste one bullet from your resume</label>
+    <textarea id="bul" style="min-height:70px" placeholder="Worked on a login page using React"></textarea>
+    <div class="tools"><button id="bgo">Suggest improvements</button></div><div id="bout"></div></div>
+  <div class="card"><h2>Previous analyses (this browser only)</h2><div id="hist" class="mu"></div>
+    <div class="tools"><button class="alt" id="clr">Delete history</button></div></div>
+</section>
+<p class="mu">Limits: skills are found from a built-in list of about 100 common skills; section detection relies on standard headings. Always review results yourself.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RAW={Languages:"Python;Java;JavaScript|JS;TypeScript;C;C++;C#;Go|Golang;R;Kotlin;Swift;PHP;HTML;CSS",
+Frameworks:"Django>Python;Flask>Python;FastAPI>Python;React|ReactJS|React.js>JavaScript;Angular>TypeScript>JavaScript;Vue.js|Vue>JavaScript;Node.js|NodeJS>JavaScript;Spring Boot>Java;Streamlit>Python;Bootstrap>HTML>CSS;Tailwind CSS|Tailwind>CSS",
+Libraries:"NumPy>Python;Pandas>Python;Matplotlib>Python;Scikit-learn|sklearn>Python>Machine Learning;spaCy>Python>NLP;NLTK>Python>NLP;OpenCV>Computer Vision;Plotly>Python",
+"AI/ML":"Machine Learning|ML;Deep Learning>Machine Learning;NLP|Natural Language Processing;Computer Vision;TensorFlow>Machine Learning>Deep Learning;PyTorch>Machine Learning>Deep Learning;Keras>Deep Learning;Generative AI|GenAI;LLMs|LLM;Data Analysis|Data Analytics;Data Visualization|Data Visualisation;Statistics",
+Databases:"SQL;MySQL>SQL;PostgreSQL|Postgres>SQL;SQLite>SQL;MongoDB|Mongo;Redis;Firebase",
+Tools:"Git;GitHub>Git;Docker;Kubernetes|K8s;Linux;Jira;Postman;Tableau>Data Visualization;Power BI|PowerBI>Data Visualization;Excel|Microsoft Excel;Figma;REST API|REST APIs|RESTful;CI/CD;Agile|Scrum",
+Cloud:"AWS|Amazon Web Services;Azure|Microsoft Azure;GCP|Google Cloud",
+Soft:"Communication;Teamwork|Team player|Collaboration;Leadership;Problem Solving;Time Management;Critical Thinking"};
+const CS=new Set(["R","C","Go","ML","NLP","LLM","LLMs","GenAI"]);
+const SK={};
+for(const [cat,list] of Object.entries(RAW))for(const e of list.split(";")){const p=e.split(">");const t=p[0].split("|");
+ const rx=t.map(term=>{const body=term.split(" ").map(x=>x.replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&")).join("[\\s\\-]+");
+  return new RegExp("(?<![A-Za-z0-9])"+body+(/[A-Za-z0-9]$/.test(term)?"(?![A-Za-z0-9+#])":"(?![A-Za-z0-9])"),CS.has(term)?"g":"gi")});
+ SK[t[0]]={cat,rx,imp:p.slice(1)}}
+function extract(text,inferred=true){const hit={};
+ for(const [n,s] of Object.entries(SK)){let c=0;for(const r of s.rx){c+=(text.match(r)||[]).length}if(c)hit[n]={src:"explicit",count:c,cat:s.cat}}
+ if(inferred){const q=Object.keys(hit);while(q.length){const par=q.pop();for(const ch of SK[par].imp)if(SK[ch]&&!hit[ch]){hit[ch]={src:"inferred",count:0,cat:SK[ch].cat};q.push(ch)}}}
+ return hit}
+const HEAD={summary:/^(summary|professional summary|profile|objective|career objective|about me)$/,education:/^(education|academic background)$/,skills:/^(skills|technical skills|key skills|technologies|core competencies)$/,projects:/^(projects|personal projects|academic projects|key projects)$/,experience:/^(experience|work experience|professional experience|internships?|employment history)$/,certifications:/^(certifications?|certificates|courses)$/,achievements:/^(achievements|awards|honou?rs|accomplishments|extracurriculars?)$/};
+function sections(text){const out={};let cur="header";
+ for(const line of text.split(/\r?\n/)){const k=line.trim().toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();
+  const key=line.trim().length<=45&&Object.keys(HEAD).find(h=>HEAD[h].test(k));
+  if(key){cur=key;out[cur]=out[cur]||[];continue}(out[cur]=out[cur]||[]).push(line)}
+ for(const k in out){out[k]=out[k].join("\n").trim();if(!out[k])delete out[k]}return out}
+const STOP=new Set("a an the and or of to in for with on at by from as is are be this that it we you our your will can have has not but if their they them than into over such also more most other any all per etc".split(" "));
+function toks(t){return (t.toLowerCase().match(/[a-z][a-z0-9+#]*/g)||[]).filter(w=>!STOP.has(w))}
+function grams(t){const w=toks(t),g=[...w];for(let i=0;i<w.length-1;i++)g.push(w[i]+" "+w[i+1]);return g}
+function cosine(a,b){const A=grams(a),B=grams(b);if(!A.length||!B.length)return 0;
+ const tf=g=>{const m={};g.forEach(x=>m[x]=(m[x]||0)+1);return m},ta=tf(A),tb=tf(B),keys=new Set([...Object.keys(ta),...Object.keys(tb)]);
+ let d=0,na=0,nb=0;for(const k of keys){const df=(ta[k]?1:0)+(tb[k]?1:0),idf=Math.log(3/(1+df))+1;
+  const x=ta[k]?(1+Math.log(ta[k]))*idf:0,y=tb[k]?(1+Math.log(tb[k]))*idf:0;d+=x*y;na+=x*x;nb+=y*y}
+ return na&&nb?d/Math.sqrt(na*nb):0}
+function analyzeJob(text){const req=new Set,pref=new Set;let mode="req";
+ for(const line of text.split(/\r?\n/)){const s=line.replace(/^[\s\-•*]+/,"").trim();if(!s)continue;
+  const low=s.toLowerCase().replace(/:$/,"");
+  if(s.split(" ").length<=5){if(/^(preferred|nice to have|good to have|bonus|desirable|added advantage)/.test(low)){mode="pref";continue}
+   if(/^(requirements?|required|qualifications|must have|skills|what you|responsibilities|key responsibilities)/.test(low)){mode="req";continue}
+   if(/^(about|benefits|perks|what we offer)/.test(low)){mode="skip";continue}}
+  if(mode==="skip")continue;const inline=/(preferred|nice to have|bonus|a plus|good to have)/i.test(s);
+  for(const n in extract(s,false))((mode==="pref"||inline)?pref:req).add(n)}
+ pref.forEach(n=>{if(req.has(n))pref.delete(n)});
+ const sw=new Set([...req,...pref].flatMap(n=>n.toLowerCase().split(" ")));const cnt={};
+ toks(text).filter(w=>w.length>3&&!sw.has(w)).forEach(w=>cnt[w]=(cnt[w]||0)+1);
+ return{req:[...req],pref:[...pref],kw:Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0])}}
+const W={contact:10,summary:10,education:20,skills:20,projects:15,experience:15,certifications:5,achievements:5};
+function quality(text,sec){const hasMail=/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i.test(text);const comp=Object.entries(W).map(([k,w])=>({k,w,ok:k==="contact"?hasMail:!!sec[k]}));
+ const f=[];comp.filter(c=>!c.ok).forEach(c=>f.push(`No “${c.k}” section detected${c.k==="experience"?" (optional for freshers; projects can compensate)":""}.`));
+ const bl=["projects","experience","achievements"].flatMap(k=>(sec[k]||"").split("\n").filter(l=>/^\s*[-•*▪●]/.test(l)||l.split(" ").length>=7));
+ const num=bl.filter(b=>/\d/.test(b)).length;if(bl.length&&num/bl.length<.25)f.push("Few bullets contain measurable results. Add real numbers only where you have them.");
+ const low=text.toLowerCase(),weak=["responsible for","worked on","helped","assisted","involved in","participated in"].filter(p=>low.includes(p));
+ if(weak.length)f.push("Weak phrases found: "+weak.join(", ")+". Start bullets with a specific action verb that is true for you.");
+ const gen=["hardworking","team player","fast learner","self-motivated","passionate","detail-oriented"].filter(p=>low.includes(p));
+ if(gen.length)f.push("Generic phrases found: "+gen.join(", ")+". Show these through examples.");
+ const m=new Set(text.split(/\r?\n/).map(l=>l.trim()[0]).filter(c=>c&&"•▪●-*–".includes(c)));if(m.size>1)f.push("Mixed bullet styles; use one.");
+ const n=text.split(/\s+/).length;if(n<150)f.push(`Resume is quite short (${n} words).`);if(n>1000)f.push(`Resume is long (${n} words).`);
+ return{comp,score:comp.filter(c=>c.ok).reduce((a,c)=>a+c.w,0),f}}
+const pills=(a,k,dash)=>a.length?a.map(x=>`<span class="pill ${k}" ${dash?'style="border-style:dashed"':""}>${esc(x)}</span>`).join(""):'<span class="mu">none</span>';
+function run(){const text=$("resume").value.trim(),job=$("job").value.trim();$("msg").textContent="";
+ if(text.length<60){$("msg").textContent="Please paste at least a few lines of resume text.";return}
+ const sec=sections(text),sk=extract(text),q=quality(text,sec);
+ $("out").hidden=false;$("comp").textContent=q.score+"/100";
+ $("compBars").innerHTML=q.comp.map(c=>`<div class="mu">${c.ok?"✅":"❌"} ${c.k} (${c.w})</div><div class="bar"><i style="width:${c.ok?100:0}%"></i></div>`).join("");
+ const names=Object.keys(sk),by={};names.forEach(n=>(by[sk[n].cat]=by[sk[n].cat]||[]).push(n));
+ $("skills").innerHTML=Object.entries(by).map(([c,a])=>`<h3>${esc(c)}</h3>`+a.map(n=>`<span class="pill ok" ${sk[n].src==="inferred"?'style="border-style:dashed"':""}>${esc(n)}${sk[n].count>1?" ×"+sk[n].count:""}</span>`).join("")).join("")||'<span class="mu">No known skills detected.</span>';
+ let finds=[...q.f],title="Resume only",score=null;$("gap").innerHTML="";$("parts").innerHTML="";
+ if(job.length>=40){const J=analyzeJob(job),have=new Set(names),cov=a=>a.length?a.filter(n=>have.has(n)).length/a.length:null;
+  const rc=cov(J.req),pc=cov(J.pref),sc=rc===null&&pc===null?null:rc===null?pc:pc===null?rc:.75*rc+.25*pc;
+  const tf=cosine(text,job),rw=new Set(toks(text)),kh=J.kw.filter(k=>rw.has(k)),km=J.kw.length?kh.length/J.kw.length:null;
+  const comps=[["Skill coverage",sc,.5],["TF-IDF similarity",tf,.25],["Keyword match",km,.25]].filter(c=>c[1]!==null);
+  const tw=comps.reduce((a,c)=>a+c[2],0);score=Math.round(comps.reduce((a,c)=>a+c[1]*c[2],0)/tw*1000)/10;
+  title=(job.split("\n")[0]||"Job").slice(0,50);
+  $("score").textContent=score+"%";$("scoreNote").textContent="Overall = 50% skill coverage + 25% TF-IDF cosine + 25% keyword match (re-weighted if a part is missing).";
+  $("parts").innerHTML=comps.map(c=>`<div class="mu">${c[0]}: ${(c[1]*100).toFixed(1)}%</div><div class="bar"><i style="width:${c[1]*100}%"></i></div>`).join("");
+  const mr=J.req.filter(n=>have.has(n)),mp=J.pref.filter(n=>have.has(n));
+  const weak=[...mr,...mp].filter(n=>sk[n].src==="inferred"||(!extract((sec.projects||"")+"\n"+(sec.experience||""),false)[n]&&(sec.projects||sec.experience)));
+  $("gap").innerHTML=`<h3>Matched required</h3>${pills(mr,"ok")}<h3>Missing required</h3>${pills(J.req.filter(n=>!have.has(n)),"bad")}<h3>Matched preferred</h3>${pills(mp,"ok")}<h3>Missing preferred</h3>${pills(J.pref.filter(n=>!have.has(n)),"wn")}<h3>Job keywords found / not found</h3>${pills(kh,"ok")}${pills(J.kw.filter(k=>!rw.has(k)),"wn")}<h3>Skills needing stronger evidence</h3>${pills(weak,"wn")}<p class="mu">These are listed or implied, but not shown in a project or experience entry.</p>`;
+  J.req.filter(n=>!have.has(n)).forEach(n=>finds.push(`Roadmap: learn ${n}, build a small project with it, then add it to a bullet — only if you genuinely gain that experience.`))}
+ else{$("score").textContent="—";$("scoreNote").textContent="Paste a job description to see a similarity score."}
+ $("finds").innerHTML=finds.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>No issues found by the automatic checks.</li>";
+ save(title,score);hist();$("out").scrollIntoView({behavior:"smooth"})}
+function save(t,s){try{const h=JSON.parse(localStorage.getItem("icv")||"[]");h.unshift({at:new Date().toLocaleString(),t,s});localStorage.setItem("icv",JSON.stringify(h.slice(0,10)))}catch(e){}}
+function hist(){let h=[];try{h=JSON.parse(localStorage.getItem("icv")||"[]")}catch(e){}
+ $("hist").innerHTML=h.length?h.map(x=>`${esc(x.at)} — ${esc(x.t)} — ${x.s===null?"no job":x.s+"%"}`).join("<br>"):"No saved analyses."}
+$("clr").onclick=()=>{try{localStorage.removeItem("icv")}catch(e){}hist()};
+const VERBS={"responsible for":["Managed","Led"],"worked on":["Built","Developed"],"helped":["Supported"],"assisted":["Supported"],"involved in":["Contributed to"],"participated in":["Contributed to"]};
+$("bgo").onclick=()=>{const t=$("bul").value.trim().replace(/^[-•*\s]+/,"");if(!t)return;const out=[];let draft=t;
+ for(const p in VERBS)if(t.toLowerCase().startsWith(p)){out.push(`Starts with a weak phrase (“${p}”). Use ${VERBS[p].join(" or ")} only if accurate.`);draft=VERBS[p][0]+t.slice(p.length);break}
+ if(!/\d/.test(t))out.push("No measurable result. If you have real numbers (users, time saved, accuracy), add them. Do not guess.");
+ if(t.split(" ").length>30)out.push("Long bullet; split into what you built and the result.");
+ if(!Object.keys(extract(t,false)).length)out.push("Name the tools or technologies you used.");
+ $("bout").innerHTML="<ul>"+out.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul><p><b>Draft</b> (confirm it is truthful): "+esc(draft)+"</p>"};
+function load(inp,ta){inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>5242880){$("msg").textContent="File is larger than 5 MB.";return}f.text().then(t=>ta.value=t)}}
+load($("rfile"),$("resume"));load($("jfile"),$("job"));$("go").onclick=run;
+$("theme").onclick=()=>{const d=document.documentElement,dark=getComputedStyle(d).getPropertyValue("--bg").trim()==="#0f172a";d.dataset.theme=dark?"light":"dark"};
+$("demo").onclick=()=>{$("resume").value=`Alex Testperson (sample)\nalex.test@example.com\n\nSummary\nFinal-year computer science student interested in data and machine learning.\n\nEducation\nB.Tech in Computer Science, Example Institute, 2021 - 2025\n\nTechnical Skills\nPython, SQL, Pandas, NumPy, Scikit-learn, Git, Communication\n\nProjects\nSentiment Analyzer\n- Built an NLP pipeline using Python and NLTK to classify 5000 reviews with 87% accuracy\n- Created a Streamlit dashboard to visualise results using Plotly\n\nExperience\nData Intern, Example Corp\n- Responsible for cleaning datasets with Pandas and reporting weekly findings`;
+ $("job").value=`Data Science Intern\n\nResponsibilities\n- Clean and analyse datasets to produce insights\n- Build machine learning models and evaluate them\n\nRequirements\n- Proficiency in Python and SQL\n- Experience with Pandas and Scikit-learn\n- Knowledge of Machine Learning and Statistics\n\nNice to have\n- TensorFlow or PyTorch\n- Docker\n- Tableau`};
+hist();
+</script>
+</body>
+</html>
